@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vernam Image Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Vernam Image Lab</h1>
+      <p>One-time pad encryption on RGB pixels, and what breaks when the pad is used twice.</p>
+    </div>
+    <div id="health" class="health" role="status">
+      <span class="dot"></span><span id="healthText">Checking server</span>
+    </div>
+  </header>
+
+  <nav role="tablist" aria-label="Lab sections">
+    <button role="tab" id="tab-encrypt" aria-controls="panel-encrypt" aria-selected="true">Encrypt</button>
+    <button role="tab" id="tab-decrypt" aria-controls="panel-decrypt" aria-selected="false">Decrypt</button>
+    <button role="tab" id="tab-attack" aria-controls="panel-attack" aria-selected="false">Two-time pad attack</button>
+  </nav>
+
+  <main>
+    <section id="panel-encrypt" role="tabpanel" aria-labelledby="tab-encrypt">
+      <form id="encryptForm">
+        <div class="inputs">
+          <label class="drop">
+            <strong>Image to encrypt</strong>
+            <span class="file-name">Drop an image here or click to choose</span>
+            <input type="file" id="plainFile" accept="image/*">
+          </label>
+          <label class="drop">
+            <strong>Existing key (optional)</strong>
+            <span class="file-name">Leave empty to generate a fresh random key</span>
+            <input type="file" id="reuseKeyFile" accept="image/png">
+          </label>
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary">Encrypt image</button>
+          <button type="button" id="clearKey">Remove key</button>
+        </div>
+        <p class="message" aria-live="polite"></p>
+      </form>
+
+      <div class="equation">
+        <figure>
+          <div class="frame"><img id="plainImg" alt="Original image" hidden><span>No image yet</span></div>
+          <figcaption>Original <var>P</var></figcaption>
+        </figure>
+        <b class="op" aria-label="XOR">⊕</b>
+        <figure>
+          <div class="frame"><img id="keyImg" alt="Key image" hidden><span>Key appears here</span></div>
+          <figcaption>Key <var>K</var></figcaption>
+          <a class="download" id="keyDl" download="key.png" hidden>Download key PNG</a>
+        </figure>
+        <b class="op" aria-label="equals">=</b>
+        <figure>
+          <div class="frame"><img id="cipherImg" alt="Encrypted image" hidden><span>Cipher appears here</span></div>
+          <figcaption>Cipher <var>C</var></figcaption>
+          <a class="download" id="cipherDl" download="encrypted.png" hidden>Download encrypted PNG</a>
+        </figure>
+      </div>
+
+      <div id="inspector" hidden>
+        <h2>Pixel [0, 0], bit by bit</h2>
+        <p>Each cipher bit is 1 only where the plain bit and the key bit differ.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th scope="col">Channel</th><th scope="col">Plain <var>P</var></th><th scope="col">⊕ Key <var>K</var></th><th scope="col">= Cipher <var>C</var></th></tr>
+            </thead>
+            <tbody id="traceBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-decrypt" role="tabpanel" aria-labelledby="tab-decrypt" hidden>
+      <form id="decryptForm">
+        <div class="inputs">
+          <label class="drop">
+            <strong>Encrypted image (PNG)</strong>
+            <span class="file-name">Drop encrypted.png here or click to choose</span>
+            <input type="file" id="encFile" accept="image/png">
+          </label>
+          <label class="drop">
+            <strong>Key image (PNG)</strong>
+            <span class="file-name">Drop key.png here or click to choose</span>
+            <input type="file" id="decKeyFile" accept="image/png">
+          </label>
+        </div>
+        <div class="actions"><button type="submit" class="primary">Decrypt image</button></div>
+        <p class="message" aria-live="polite"></p>
+      </form>
+      <figure class="result">
+        <div class="frame"><img id="decImg" alt="Decrypted image" hidden><span>The restored image appears here</span></div>
+        <figcaption id="decDims">Restored image</figcaption>
+        <a class="download" id="decDl" download="decrypted.png" hidden>Download decrypted PNG</a>
+      </figure>
+    </section>
+
+    <section id="panel-attack" role="tabpanel" aria-labelledby="tab-attack" hidden>
+      <div class="banner">
+        <p>If the same key <var>K</var> encrypts two images, XOR-ing the ciphertexts cancels the key.</p>
+        <p class="formula">C₁ ⊕ C₂ = (P₁ ⊕ K) ⊕ (P₂ ⊕ K) = P₁ ⊕ P₂</p>
+      </div>
+
+      <details open>
+        <summary>Prepare a reuse pair from two photos</summary>
+        <form id="pairForm">
+          <p>Both photos are encrypted under one key. The second is cropped and resized to match the first. High-contrast pictures such as logos or large text show the leak best.</p>
+          <div class="inputs">
+            <label class="drop">
+              <strong>Photo 1</strong>
+              <span class="file-name">Drop an image here or click to choose</span>
+              <input type="file" id="photo1" accept="image/*">
+            </label>
+            <label class="drop">
+              <strong>Photo 2</strong>
+              <span class="file-name">Drop an image here or click to choose</span>
+              <input type="file" id="photo2" accept="image/*">
+            </label>
+          </div>
+          <div class="actions"><button type="submit" class="primary">Encrypt both with one key</button></div>
+          <p class="message" aria-live="polite"></p>
+          <div class="links" id="pairLinks" hidden>
+            <a class="download" id="pair1Dl" download="cipher_1.png">Download cipher 1</a>
+            <a class="download" id="pair2Dl" download="cipher_2.png">Download cipher 2</a>
+            <a class="download" id="pairKeyDl" download="shared_key.png">Download shared key</a>
+          </div>
+        </form>
+      </details>
+
+      <form id="attackForm">
+        <div class="inputs">
+          <label class="drop">
+            <strong>Ciphertext 1</strong>
+            <span class="file-name">Drop a PNG here or click to choose</span>
+            <input type="file" id="cipher1" accept="image/png">
+          </label>
+          <label class="drop">
+            <strong>Ciphertext 2</strong>
+            <span class="file-name">Drop a PNG here or click to choose</span>
+            <input type="file" id="cipher2" accept="image/png">
+          </label>
+        </div>
+        <div class="actions"><button type="submit" class="primary">Run C₁ ⊕ C₂ attack</button></div>
+        <p class="message" aria-live="polite"></p>
+      </form>
+      <figure class="result large">
+        <div class="frame"><img id="leakImg" alt="Leaked XOR of the two plaintexts" hidden><span>The leaked overlap appears here</span></div>
+        <figcaption id="leakDims">Leaked <var>P</var>₁ ⊕ <var>P</var>₂</figcaption>
+        <a class="download" id="leakDl" download="leaked_overlap.png" hidden>Download leaked overlap PNG</a>
+      </figure>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
